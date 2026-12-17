@@ -7,6 +7,9 @@ const CHARS_PER_TOKEN = 4
 // 누적 토큰을 상태에 쓰는 최소 간격(ms). 쓸 때마다 스피너가 다시 그려지므로 출력 속도와 상관없이 초당 몇 번으로 묶는다.
 // 말의 속도는 1.5초 평균이라 250ms 단위로 모아도 움직임은 거의 같다.
 const FLUSH_MS = 250
+// 말 자리 크기: 16칸 + 오른쪽 여백 2칸, 4줄. 고정하지 않으면 긴 스피너 줄 옆에서 줄어들어 말이 줄바꿈된다.
+const HORSE_COLUMNS = 18
+const HORSE_ROWS = 4
 // VS Code 에는 Client 가 없어 훅이 프레임을 직접 그리고, 이 간격으로 다시 그리게 한다 (invalidate 는 초당 10번까지).
 const VSCODE_TICK_MS = 100
 
@@ -86,8 +89,8 @@ export const register: Register = (on) => {
       const total = await read($, tokens)
       return (
         <Box flexDirection="row" alignItems="center">
-          <Box mono>
-            <Client key="taxi-horse" module="./horse.tsx" props={{ tokens: total }} />
+          <Box mono flexShrink={0}>
+            <Client key="taxi-horse" module="./horse.tsx" width={HORSE_COLUMNS} height={HORSE_ROWS} props={{ tokens: total }} />
           </Box>
           {line}
         </Box>
@@ -101,7 +104,7 @@ export const register: Register = (on) => {
       const frame = FRAMES[vsFrame] ?? []
       return (
         <Box flexDirection="row" alignItems="center">
-          <Box mono marginRight={2}>
+          <Box mono flexShrink={0} width={HORSE_COLUMNS}>
             <Text color="green">{frame.join('\n')}</Text>
           </Box>
           {line}
