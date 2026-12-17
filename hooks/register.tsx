@@ -81,11 +81,23 @@ export const register: Register = (on) => {
     return await stream.result
   })
 
+  // 데스크톱: 스피너 줄은 한 줄 높이라 4줄 말이 잘려 점 한 줄만 보였다.
+  // 그래서 데스크톱에서는 턴이 도는 동안 프롬프트 위 띠에 말을 그린다.
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (e.surface !== 'desktop' || !e.props.isWorking || e.props.hasSurvey) return next(e)
+    const { Box, Client } = $.ui.resolve(e)
+    const total = await read($, tokens)
+    return (
+      <Box mono flexShrink={0} width={HORSE_COLUMNS} height={HORSE_ROWS}>
+        <Client key="taxi-horse" module="./horse.tsx" width="100%" height={HORSE_ROWS} props={{ tokens: total }} />
+      </Box>
+    )
+  })
+
   on('ui.render', { component: 'Spinner' }, async ($, e, next) => {
     const line = await next(e)
-    if (e.surface === 'terminal' || e.surface === 'desktop') {
-      // 터미널·데스크톱: Client 가 화면 쪽에서 직접 움직인다. 데스크톱은 점자가 맞게 고정폭 칸으로.
-      // 크기는 감싼 mono 칸에 준다: 데스크톱은 칸에 높이가 없으면 한 줄만 남기고 잘라 말이 점 한 줄로 보였다.
+    if (e.surface === 'terminal') {
+      // 터미널: Client 가 화면 쪽에서 직접 움직인다. 크기를 고정해 긴 스피너 줄 옆에서 줄어들지 않게.
       const { Box, Client } = $.ui.resolve(e)
       const total = await read($, tokens)
       return (

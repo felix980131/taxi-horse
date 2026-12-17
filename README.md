@@ -32,10 +32,10 @@ In the desktop app, where `/plugin` does not run: click + next to the prompt box
 
 ## What it does
 
-- Draws a green horse to the left of the spinner line (`Pondering… (12s · ↓ 480 tokens)`) while a turn runs. The spinner text itself is unchanged.
+- Draws a green horse while a turn runs. In the terminal and VS Code it sits to the left of the spinner line (`Pondering… (12s · ↓ 480 tokens)`). The desktop app draws its spinner row one line tall, which would cut the horse to a single row of dots, so there the horse runs in the band above the prompt instead. The spinner text itself is unchanged.
 - Surfaces: the terminal, the desktop app and the VS Code extension. The terminal and the desktop app animate the horse on their side (`Client`); VS Code has no `Client`, so the hook draws the current frame and redraws it up to 10 times a second, only while a turn runs. Mobile apps draw no spinner, so no horse.
-- 터미널, 데스크톱 앱, VS Code 확장에서 나옵니다. VS Code 는 화면 쪽 애니메이션(`Client`)이 없어 턴이 도는 동안만 초당 최대 10번 다시 그립니다.
-- The horse is 16 cells wide and 4 rows tall, drawn with braille characters, so the spinner line becomes 4 rows tall.
+- 터미널, 데스크톱 앱, VS Code 확장에서 나옵니다. 데스크톱 앱은 스피너 줄이 한 줄 높이라 말이 잘리므로, 턴이 도는 동안 프롬프트 위 띠에 그립니다. VS Code 는 화면 쪽 애니메이션(`Client`)이 없어 턴이 도는 동안만 초당 최대 10번 다시 그립니다.
+- The horse is 16 cells wide and 4 rows tall, drawn with braille characters, so in the terminal and VS Code the spinner line becomes 4 rows tall.
 - One stride is 15 frames.
 - Speed follows the token rate: the mod counts streamed characters (reply, thinking, tool input), treats 4 characters as 1 token, and measures the rate over the last 1.5 seconds. This is an estimate, not the exact token count Claude Code shows.
 - With no tokens streaming (a tool is running, or the model is waiting) the horse runs at 8 frames per second. Every 4 tokens per second adds 1 frame per second, up to 30.
@@ -55,10 +55,10 @@ Edit the constants in `hooks/frames.ts`:
 
 ## Files
 
-- `hooks/register.tsx`: counts streamed tokens (`turn.step`), places the horse beside the spinner (`ui.render`, `Spinner`) and runs the VS Code frame timer (`turn.start`, `turn.complete`).
+- `hooks/register.tsx`: counts streamed tokens (`turn.step`), places the horse beside the spinner (`ui.render`, `Spinner`) or, in the desktop app, above the prompt (`ui.render`, `AbovePrompt`) and runs the VS Code frame timer (`turn.start`, `turn.complete`).
 - `hooks/horse.tsx`: the animation for the terminal and the desktop app.
 - `hooks/frames.ts`: the frames and the speed settings.
-- `tests/spinner.test.tsx`: draws the spinner on each surface (`claude plugin test .`).
+- `tests/spinner.test.tsx`: draws the spinner and the band on each surface (`claude plugin test .`).
 - `types/index.d.ts`: the type of the one value the mod keeps in session state.
 
 ## Credits
