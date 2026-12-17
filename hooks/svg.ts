@@ -50,7 +50,7 @@ const PATHS = FRAMES.map(framePath)
  * 15 프레임을 한 SVG 에 담고, SMIL 로 fps 에 맞춰 차례로 보이게 한다.
  * startFrame 은 속도가 바뀌어 다시 그릴 때 이어서 달리게 하는 시작 위치(소수 가능).
  */
-export const horseSvg = (fps: number, startFrame: number, color: string): string => {
+export const horseSvg = (fps: number, startFrame: number, color: string, radius = DOT_RADIUS): string => {
   const n = PATHS.length
   const dur = (n / fps).toFixed(3)
   const begin = (-(((startFrame % n) + n) % n) / fps).toFixed(3)
@@ -60,7 +60,7 @@ export const horseSvg = (fps: number, startFrame: number, color: string): string
     return `<path d="${d}" opacity="${i === 0 ? 1 : 0}"><animate attributeName="opacity" ${timing} calcMode="discrete" dur="${dur}s" begin="${begin}s" repeatCount="indefinite"/></path>`
   })
   // 픽셀마다 동그란 점 하나: 터미널 점자처럼 도트 사이가 떨어져 보이게 패턴으로 채운다.
-  const dot = `<pattern id="th-dot" width="1" height="1" patternUnits="userSpaceOnUse"><circle cx=".5" cy=".5" r="${DOT_RADIUS}" fill="${color}"/></pattern>`
+  const dot = `<pattern id="th-dot" width="1" height="1" patternUnits="userSpaceOnUse"><circle cx=".5" cy=".5" r="${radius}" fill="${color}"/></pattern>`
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PIXELS_WIDE} ${PIXELS_TALL}"><defs>${dot}</defs><g fill="url(#th-dot)">${frames.join('')}</g></svg>`
 }
 

@@ -46,35 +46,26 @@ test('터미널은 스피너 옆에 Client 로, VS Code 는 글자로 말을 그
   await vs.unmount()
 })
 
-test('데스크톱은 스피너 줄을 그대로 두고, 턴 동안 프롬프트 위 띠에 4줄 말을 그린다', async ($, on) => {
+test('데스크톱은 스피너 줄 안, 글자 앞에 줄 높이에 맞춘 도트 SVG 말을 그린다', async ($, on) => {
   engineLine(on)
 
   const spinner = await $.ui.mount({ ...SPINNER, surface: 'desktop' })
-  expect(await spinner.find({ type: 'Client' })).toBeUndefined()
+  const svg = await spinner.find({ type: 'Svg' })
+  expect(svg?.props.width).toBe(48)
+  expect(svg?.props.height).toBe(24)
+  expect(String(svg?.props.source)).toContain('<animate')
+  expect(String(svg?.props.source)).toContain('<circle') // 네모 픽셀이 아니라 동그란 도트
+  expect(await spinner.find({ type: 'Client' })).toBeUndefined() // 점자 4줄은 한 줄 높이에서 잘린다
   expect((await spinner.find({ type: 'Text', text: /engine line/ }))?.text).toBe('engine line')
   await spinner.unmount()
 
-  // 점자 대신 SVG 픽셀로 그린다 (데스크톱 글꼴은 점자를 흩어지게 그린다)
-  const band = await $.ui.mount({ plugin: 'taxi-horse', surface: 'desktop', component: 'AbovePrompt', props: BAND_PROPS })
-  const svg = await band.find({ type: 'Svg' })
-  expect(svg?.props.width).toBe(128)
-  expect(svg?.props.height).toBe(64)
-  expect(String(svg?.props.source)).toContain('<animate')
-  expect(String(svg?.props.source)).toContain('<circle') // 네모 픽셀이 아니라 동그란 도트
-  expect(await band.find({ type: 'Client' })).toBeUndefined()
-  await band.unmount()
-
-  // 턴이 없거나 설문이 띠를 쓰는 동안에는 비켜 준다
-  for (const props of [{ ...BAND_PROPS, isWorking: false }, { ...BAND_PROPS, hasSurvey: true }]) {
-    const idle = await $.ui.mount({ plugin: 'taxi-horse', surface: 'desktop', component: 'AbovePrompt', props })
-    expect(await idle.find({ type: 'Svg' })).toBeUndefined()
-    await idle.unmount()
+  // 프롬프트 위 띠에는 그리지 않는다 (한 줄에 다 나오므로)
+  for (const surface of ['desktop', 'terminal'] as const) {
+    const band = await $.ui.mount({ plugin: 'taxi-horse', surface, component: 'AbovePrompt', props: BAND_PROPS })
+    expect(await band.find({ type: 'Svg' })).toBeUndefined()
+    expect(await band.find({ type: 'Client' })).toBeUndefined()
+    await band.unmount()
   }
-
-  // 터미널 띠에는 그리지 않는다 (터미널은 스피너 옆에 있다)
-  const term = await $.ui.mount({ plugin: 'taxi-horse', surface: 'terminal', component: 'AbovePrompt', props: BAND_PROPS })
-  expect(await term.find({ type: 'Svg' })).toBeUndefined()
-  await term.unmount()
 })
 
 test('모바일에는 그리지 않는다', async ($, on) => {

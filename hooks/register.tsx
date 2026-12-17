@@ -13,10 +13,12 @@ const HORSE_COLUMNS = 18
 const HORSE_ROWS = 4
 // VS Code 에는 Client 가 없어 훅이 프레임을 직접 그리고, 이 간격으로 다시 그리게 한다 (invalidate 는 초당 10번까지).
 const VSCODE_TICK_MS = 100
-// 데스크톱 띠의 SVG 말: 크기(px), 색, 속도를 다시 볼 간격.
+// 데스크톱 스피너 줄의 SVG 말: 크기(px), 점 반지름, 색, 속도를 다시 볼 간격.
+// 줄이 한 줄 높이라 말도 그 높이에 맞춘다. 작게 그리므로 점을 조금 키워 또렷하게.
 // 프레임은 SVG 안의 애니메이션이 돌리고, 훅은 속도(fps)가 바뀔 때만 다시 그린다.
-const DESKTOP_WIDTH = 128
-const DESKTOP_HEIGHT = 64
+const DESKTOP_WIDTH = 48
+const DESKTOP_HEIGHT = 24
+const DESKTOP_DOT_RADIUS = 0.42
 const DESKTOP_COLOR = '#3fb950'
 const DESKTOP_TICK_MS = 500
 
@@ -112,42 +114,42 @@ export const register: Register = (on) => {
     return await stream.result
   })
 
-  // 데스크톱: 스피너 줄은 한 줄 높이라 4줄 말이 잘려 점 한 줄만 보였다.
-  // 그래서 데스크톱에서는 턴이 도는 동안 프롬프트 위 띠에 말을 그린다.
-  // 데스크톱 글꼴은 점자를 작게, 줄 간격은 넓게 그려 말이 흩어지므로 점을 픽셀로 바꾼 SVG 로 그린다.
-  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    if (e.surface !== 'desktop' || !e.props.isWorking || e.props.hasSurvey) return next(e)
-    await read($, tokens) // 토큰 기록 때마다 다시 그려져 속도를 다시 본다
-    if (!deskTimer) {
-      // 토큰이 멈춰도(도구 실행 중) 속도가 내려가게 가끔 다시 본다. 바뀌었을 때만 다시 그린다.
-      deskTimer = $.clock.every(DESKTOP_TICK_MS, () => {
-        if (desktopFps() !== deskFps) $.ui.invalidate('ui.render')
-      })
-    }
-    const fps = desktopFps()
-    if (fps !== deskFps) {
-      // 속도가 바뀌면 SVG 를 새로 그리되, 지금까지 달린 위치에서 이어 달리게 한다.
-      const now = Date.now()
-      deskStart = deskFps ? (deskStart + ((now - deskAt) / 1000) * deskFps) % FRAMES.length : 0
-      deskFps = fps
-      deskAt = now
-    }
-    const { Box, Svg } = $.ui.resolve(e)
-    return (
-      <Box flexShrink={0}>
-        <Svg
-          source={horseSvg(deskFps, deskStart, DESKTOP_COLOR)}
-          alt="달리는 말"
-          width={DESKTOP_WIDTH}
-          height={DESKTOP_HEIGHT}
-          isInteractive
-        />
-      </Box>
-    )
-  })
-
   on('ui.render', { component: 'Spinner' }, async ($, e, next) => {
     const line = await next(e)
+    if (e.surface === 'desktop') {
+      // 데스크톱: 스피너 줄이 한 줄 높이라 점자 4줄은 잘리고, 글꼴은 점자를 흩어지게 그린다.
+      // 그래서 점자 점을 동그란 도트로 바꾼 작은 SVG 말을 줄 높이에 맞춰 스피너 글자 앞에 둔다.
+      await read($, tokens) // 토큰 기록 때마다 다시 그려져 속도를 다시 본다
+      if (turnRunning && !deskTimer) {
+        // 토큰이 멈춰도(도구 실행 중) 속도가 내려가게 가끔 다시 본다. 바뀌었을 때만 다시 그린다.
+        deskTimer = $.clock.every(DESKTOP_TICK_MS, () => {
+          if (desktopFps() !== deskFps) $.ui.invalidate('ui.render')
+        })
+      }
+      const fps = desktopFps()
+      if (fps !== deskFps) {
+        // 속도가 바뀌면 SVG 를 새로 그리되, 지금까지 달린 위치에서 이어 달리게 한다.
+        const now = Date.now()
+        deskStart = deskFps ? (deskStart + ((now - deskAt) / 1000) * deskFps) % FRAMES.length : 0
+        deskFps = fps
+        deskAt = now
+      }
+      const { Box, Svg } = $.ui.resolve(e)
+      return (
+        <Box flexDirection="row" alignItems="center" gap="sm">
+          <Box flexShrink={0}>
+            <Svg
+              source={horseSvg(deskFps, deskStart, DESKTOP_COLOR, DESKTOP_DOT_RADIUS)}
+              alt="달리는 말"
+              width={DESKTOP_WIDTH}
+              height={DESKTOP_HEIGHT}
+              isInteractive
+            />
+          </Box>
+          {line}
+        </Box>
+      )
+    }
     if (e.surface === 'terminal') {
       // 터미널: Client 가 화면 쪽에서 직접 움직인다. 크기를 고정해 긴 스피너 줄 옆에서 줄어들지 않게.
       const { Box, Client } = $.ui.resolve(e)
