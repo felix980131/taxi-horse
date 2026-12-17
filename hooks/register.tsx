@@ -85,12 +85,13 @@ export const register: Register = (on) => {
     const line = await next(e)
     if (e.surface === 'terminal' || e.surface === 'desktop') {
       // 터미널·데스크톱: Client 가 화면 쪽에서 직접 움직인다. 데스크톱은 점자가 맞게 고정폭 칸으로.
+      // 크기는 감싼 mono 칸에 준다: 데스크톱은 칸에 높이가 없으면 한 줄만 남기고 잘라 말이 점 한 줄로 보였다.
       const { Box, Client } = $.ui.resolve(e)
       const total = await read($, tokens)
       return (
         <Box flexDirection="row" alignItems="center">
-          <Box mono flexShrink={0}>
-            <Client key="taxi-horse" module="./horse.tsx" width={HORSE_COLUMNS} height={HORSE_ROWS} props={{ tokens: total }} />
+          <Box mono flexShrink={0} width={HORSE_COLUMNS} height={HORSE_ROWS}>
+            <Client key="taxi-horse" module="./horse.tsx" width="100%" height={HORSE_ROWS} props={{ tokens: total }} />
           </Box>
           {line}
         </Box>
