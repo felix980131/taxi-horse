@@ -59,5 +59,10 @@ export const horseSvg = (fps: number, startFrame: number, color: string): string
     const timing = i === 0 ? `values="1;0" keyTimes="0;${at(1)}"` : `values="0;1;0" keyTimes="0;${at(i)};${at(i + 1)}"`
     return `<path d="${d}" opacity="${i === 0 ? 1 : 0}"><animate attributeName="opacity" ${timing} calcMode="discrete" dur="${dur}s" begin="${begin}s" repeatCount="indefinite"/></path>`
   })
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PIXELS_WIDE} ${PIXELS_TALL}" shape-rendering="crispEdges"><g fill="${color}">${frames.join('')}</g></svg>`
+  // 픽셀마다 동그란 점 하나: 터미널 점자처럼 도트 사이가 떨어져 보이게 패턴으로 채운다.
+  const dot = `<pattern id="th-dot" width="1" height="1" patternUnits="userSpaceOnUse"><circle cx=".5" cy=".5" r="${DOT_RADIUS}" fill="${color}"/></pattern>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PIXELS_WIDE} ${PIXELS_TALL}"><defs>${dot}</defs><g fill="url(#th-dot)">${frames.join('')}</g></svg>`
 }
+
+/** 점 반지름 (픽셀 한 칸 = 1). 0.5 면 점끼리 닿는다. */
+export const DOT_RADIUS = 0.34

@@ -60,6 +60,7 @@ test('데스크톱은 스피너 줄을 그대로 두고, 턴 동안 프롬프트
   expect(svg?.props.width).toBe(128)
   expect(svg?.props.height).toBe(64)
   expect(String(svg?.props.source)).toContain('<animate')
+  expect(String(svg?.props.source)).toContain('<circle') // 네모 픽셀이 아니라 동그란 도트
   expect(await band.find({ type: 'Client' })).toBeUndefined()
   await band.unmount()
 
