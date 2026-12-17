@@ -1,6 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 import { FRAMES, RATE_WINDOW_MS, fpsForRate } from './frames'
+import { horseSvg } from './svg'
 
 // Rough token estimate from streamed characters; good enough to drive speed.
 const CHARS_PER_TOKEN = 4
@@ -12,6 +13,12 @@ const HORSE_COLUMNS = 18
 const HORSE_ROWS = 4
 // VS Code 에는 Client 가 없어 훅이 프레임을 직접 그리고, 이 간격으로 다시 그리게 한다 (invalidate 는 초당 10번까지).
 const VSCODE_TICK_MS = 100
+// 데스크톱 띠의 SVG 말: 크기(px), 색, 속도를 다시 볼 간격.
+// 프레임은 SVG 안의 애니메이션이 돌리고, 훅은 속도(fps)가 바뀔 때만 다시 그린다.
+const DESKTOP_WIDTH = 128
+const DESKTOP_HEIGHT = 64
+const DESKTOP_COLOR = '#3fb950'
+const DESKTOP_TICK_MS = 500
 
 const tokens = atom({ plugin: 'taxi-horse', key: 'tokens' } as const, 0)
 
@@ -23,6 +30,28 @@ let vsSeen = 0
 let vsHistory: number[] = []
 let vsTimer: { cancel: () => void } | undefined
 let turnRunning = false
+
+// 데스크톱 말 상태: 최근 토큰 기록, 지금 그린 속도와 그때의 프레임 위치.
+let deskSamples: { t: number; add: number }[] = []
+let deskFps = 0
+let deskAt = 0
+let deskStart = 0
+let deskTimer: { cancel: () => void } | undefined
+
+/** 최근 구간 토큰 속도로 fps 를 정한다. 2 단위로 묶어 너무 자주 다시 그리지 않게. */
+const desktopFps = (): number => {
+  const now = Date.now()
+  deskSamples = deskSamples.filter((s) => now - s.t <= RATE_WINDOW_MS)
+  const perSecond = deskSamples.reduce((a, s) => a + s.add, 0) / (RATE_WINDOW_MS / 1000)
+  return Math.round(fpsForRate(perSecond) / 2) * 2
+}
+
+const stopDesktop = () => {
+  deskTimer?.cancel()
+  deskTimer = undefined
+  deskSamples = []
+  deskFps = 0
+}
 
 /** VS Code 말을 한 칸 진행하고, 프레임이 바뀌었으면 스피너를 다시 그리게 한다. */
 const vsTick = ($: EngineInterface) => {
@@ -55,6 +84,7 @@ export const register: Register = (on) => {
     if (!e.agentId) {
       turnRunning = false
       stopVsTimer()
+      stopDesktop()
     }
     return next(e)
   })
@@ -69,6 +99,7 @@ export const register: Register = (on) => {
       pending = 0
       last = Date.now()
       streamed += add
+      deskSamples.push({ t: last, add })
       update($, tokens, (n) => n + add).catch(() => {})
     }
     for await (const chunk of stream) {
@@ -83,13 +114,34 @@ export const register: Register = (on) => {
 
   // 데스크톱: 스피너 줄은 한 줄 높이라 4줄 말이 잘려 점 한 줄만 보였다.
   // 그래서 데스크톱에서는 턴이 도는 동안 프롬프트 위 띠에 말을 그린다.
+  // 데스크톱 글꼴은 점자를 작게, 줄 간격은 넓게 그려 말이 흩어지므로 점을 픽셀로 바꾼 SVG 로 그린다.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.surface !== 'desktop' || !e.props.isWorking || e.props.hasSurvey) return next(e)
-    const { Box, Client } = $.ui.resolve(e)
-    const total = await read($, tokens)
+    await read($, tokens) // 토큰 기록 때마다 다시 그려져 속도를 다시 본다
+    if (!deskTimer) {
+      // 토큰이 멈춰도(도구 실행 중) 속도가 내려가게 가끔 다시 본다. 바뀌었을 때만 다시 그린다.
+      deskTimer = $.clock.every(DESKTOP_TICK_MS, () => {
+        if (desktopFps() !== deskFps) $.ui.invalidate('ui.render')
+      })
+    }
+    const fps = desktopFps()
+    if (fps !== deskFps) {
+      // 속도가 바뀌면 SVG 를 새로 그리되, 지금까지 달린 위치에서 이어 달리게 한다.
+      const now = Date.now()
+      deskStart = deskFps ? (deskStart + ((now - deskAt) / 1000) * deskFps) % FRAMES.length : 0
+      deskFps = fps
+      deskAt = now
+    }
+    const { Box, Svg } = $.ui.resolve(e)
     return (
-      <Box mono flexShrink={0} width={HORSE_COLUMNS} height={HORSE_ROWS}>
-        <Client key="taxi-horse" module="./horse.tsx" width="100%" height={HORSE_ROWS} props={{ tokens: total }} />
+      <Box flexShrink={0}>
+        <Svg
+          source={horseSvg(deskFps, deskStart, DESKTOP_COLOR)}
+          alt="달리는 말"
+          width={DESKTOP_WIDTH}
+          height={DESKTOP_HEIGHT}
+          isInteractive
+        />
       </Box>
     )
   })

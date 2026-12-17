@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 import { FRAMES } from '../hooks/frames'
+import { framePixels, horseSvg } from '../hooks/svg'
 
 const SPINNER = {
   plugin: 'taxi-horse',
@@ -53,23 +54,25 @@ test('데스크톱은 스피너 줄을 그대로 두고, 턴 동안 프롬프트
   expect((await spinner.find({ type: 'Text', text: /engine line/ }))?.text).toBe('engine line')
   await spinner.unmount()
 
+  // 점자 대신 SVG 픽셀로 그린다 (데스크톱 글꼴은 점자를 흩어지게 그린다)
   const band = await $.ui.mount({ plugin: 'taxi-horse', surface: 'desktop', component: 'AbovePrompt', props: BAND_PROPS })
-  const cell = (await band.findAll({ type: 'Box' })).find((b) => b.props.mono === true)
-  expect(cell?.props.width).toBe(18)
-  expect(cell?.props.height).toBe(4)
-  expect((await band.find({ type: 'Client' }))?.props.height).toBe(4)
+  const svg = await band.find({ type: 'Svg' })
+  expect(svg?.props.width).toBe(128)
+  expect(svg?.props.height).toBe(64)
+  expect(String(svg?.props.source)).toContain('<animate')
+  expect(await band.find({ type: 'Client' })).toBeUndefined()
   await band.unmount()
 
   // 턴이 없거나 설문이 띠를 쓰는 동안에는 비켜 준다
   for (const props of [{ ...BAND_PROPS, isWorking: false }, { ...BAND_PROPS, hasSurvey: true }]) {
     const idle = await $.ui.mount({ plugin: 'taxi-horse', surface: 'desktop', component: 'AbovePrompt', props })
-    expect(await idle.find({ type: 'Client' })).toBeUndefined()
+    expect(await idle.find({ type: 'Svg' })).toBeUndefined()
     await idle.unmount()
   }
 
   // 터미널 띠에는 그리지 않는다 (터미널은 스피너 옆에 있다)
   const term = await $.ui.mount({ plugin: 'taxi-horse', surface: 'terminal', component: 'AbovePrompt', props: BAND_PROPS })
-  expect(await term.find({ type: 'Client' })).toBeUndefined()
+  expect(await term.find({ type: 'Svg' })).toBeUndefined()
   await term.unmount()
 })
 
@@ -78,4 +81,18 @@ test('모바일에는 그리지 않는다', async ($, on) => {
   const ui = await $.ui.mount({ ...SPINNER, surface: 'mobile' })
   expect(await ui.find({ type: 'Text', text: /⣿/ })).toBeUndefined()
   await ui.unmount()
+})
+
+test('점자 프레임을 픽셀로 풀면 점 수가 그대로다', () => {
+  for (const frame of FRAMES) {
+    const dots = frame.join('').split('').reduce((n, ch) => {
+      let bits = ch.codePointAt(0)! - 0x2800
+      let c = 0
+      while (bits) { c += bits & 1; bits >>= 1 }
+      return n + c
+    }, 0)
+    const pixels = framePixels(frame).flat().filter(Boolean).length
+    expect(pixels).toBe(dots)
+  }
+  expect(horseSvg(8, 0, '#3fb950').length).toBeLessThan(131072)
 })
