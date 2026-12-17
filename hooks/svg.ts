@@ -65,7 +65,7 @@ export const horseSvg = (fps: number, startFrame: number, color: string, radius 
 }
 
 /** 데스크톱에서 쓰는 속도 단계 (fps). 속도가 바뀔 때만 SVG 소스가 바뀌므로 너무 잘게 나누지 않는다. */
-export const SPEED_LEVELS = [8, 11, 14, 18, 22, 26, 30] as const
+export const SPEED_LEVELS = [10, 13, 16, 20, 25, 30] as const
 
 /** fps 를 가장 가까운 단계로. */
 export const speedLevel = (fps: number): number =>

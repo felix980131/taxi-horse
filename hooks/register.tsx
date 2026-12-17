@@ -1,10 +1,8 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
-import { FRAMES, RATE_WINDOW_MS, fpsForRate } from './frames'
+import { FRAMES, RATE_WINDOW_MS, estimateTokens, fpsForRate } from './frames'
 import { horseSvg, speedLevel } from './svg'
 
-// Rough token estimate from streamed characters; good enough to drive speed.
-const CHARS_PER_TOKEN = 4
 // 누적 토큰을 상태에 쓰는 최소 간격(ms). 쓸 때마다 스피너가 다시 그려지므로 출력 속도와 상관없이 초당 몇 번으로 묶는다.
 // 말의 속도는 1.5초 평균이라 250ms 단위로 모아도 움직임은 거의 같다.
 const FLUSH_MS = 250
@@ -103,7 +101,7 @@ export const register: Register = (on) => {
     let last = Date.now()
     // 쓰기를 기다리지 않는다: 기다리면 그동안 다음 조각이 화면으로 넘어가지 않아 응답 스트리밍이 늦어진다.
     const flush = () => {
-      const add = pending / CHARS_PER_TOKEN
+      const add = pending
       pending = 0
       last = Date.now()
       streamed += add
@@ -111,8 +109,9 @@ export const register: Register = (on) => {
       update($, tokens, (n) => n + add).catch(() => {})
     }
     for await (const chunk of stream) {
-      if (chunk.kind === 'text' || chunk.kind === 'thinking') pending += chunk.text.length
-      else if (chunk.kind === 'input') pending += chunk.json.length
+      // 글자 수가 아니라 어림한 토큰 수를 모은다 (한글은 1글자에 1토큰쯤).
+      if (chunk.kind === 'text' || chunk.kind === 'thinking') pending += estimateTokens(chunk.text)
+      else if (chunk.kind === 'input') pending += estimateTokens(chunk.json)
       if (pending > 0 && Date.now() - last >= FLUSH_MS) flush()
       yield chunk
     }

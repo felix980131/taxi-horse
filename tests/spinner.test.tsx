@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
-import { FRAMES } from '../hooks/frames'
+import { FRAMES, estimateTokens, fpsForRate } from '../hooks/frames'
 import { framePixels, horseSvg, speedLevel } from '../hooks/svg'
 
 const SPINNER = {
@@ -91,9 +91,18 @@ test('점자 프레임을 픽셀로 풀면 점 수가 그대로다', () => {
 })
 
 test('데스크톱 속도는 몇 단계로만 나눈다 (SVG 를 덜 다시 띄우게)', () => {
-  expect(speedLevel(8)).toBe(8)
-  expect(speedLevel(10)).toBe(11)
-  expect(speedLevel(16.5)).toBe(18)
+  expect(speedLevel(10)).toBe(10)
+  expect(speedLevel(12)).toBe(13)
+  expect(speedLevel(18.5)).toBe(20)
   expect(speedLevel(29)).toBe(30)
-  expect(new Set(Array.from({ length: 23 }, (_, i) => speedLevel(8 + i))).size).toBe(7)
+  expect(new Set(Array.from({ length: 21 }, (_, i) => speedLevel(10 + i))).size).toBe(6)
+})
+
+test('토큰 어림: 영어는 4글자에 1토큰, 한글은 1글자에 1토큰', () => {
+  expect(estimateTokens('abcd')).toBe(1)
+  expect(estimateTokens('안녕하세요')).toBe(5)
+  expect(estimateTokens('hi 말')).toBe(0.75 + 1)
+  // 초당 60토큰 정도로 답이 나오면 거의 최고 속도
+  expect(fpsForRate(0)).toBe(10)
+  expect(fpsForRate(60)).toBe(30)
 })

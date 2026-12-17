@@ -37,8 +37,8 @@ In the desktop app, where `/plugin` does not run: click + next to the prompt box
 - 터미널, 데스크톱 앱, VS Code 확장에서 나옵니다. 데스크톱 앱은 스피너 줄이 한 줄 높이고 글꼴이 점자를 흩어지게 그려서, 점자 점을 동그란 도트로 바꾼 작은 SVG 말(48x24px)을 스피너 글자 앞에 그립니다. VS Code 는 화면 쪽 애니메이션(`Client`)이 없어 턴이 도는 동안만 초당 최대 10번 다시 그립니다.
 - The horse is 16 cells wide and 4 rows tall, drawn with braille characters, so in the terminal and VS Code the spinner line becomes 4 rows tall.
 - One stride is 15 frames.
-- Speed follows the token rate: the mod counts streamed characters (reply, thinking, tool input), treats 4 characters as 1 token, and measures the rate over the last 1.5 seconds. This is an estimate, not the exact token count Claude Code shows.
-- With no tokens streaming (a tool is running, or the model is waiting) the horse runs at 8 frames per second. Every 4 tokens per second adds 1 frame per second, up to 30.
+- Speed follows the token rate: the mod counts streamed characters (reply, thinking, tool input), treats 4 ASCII characters (English, code) or 1 other character (Korean, Chinese, Japanese and so on) as 1 token, and measures the rate over the last 1.5 seconds. This is an estimate, not the exact token count Claude Code shows.
+- With no tokens streaming (a tool is running, or the model is waiting) the horse runs at 10 frames per second. Every 3 tokens per second adds 1 frame per second, up to 30. In the desktop app the speed moves in steps (10, 13, 16, 20, 25, 30) and holds each step for at least a second, so the drawing changes less often.
 - The token total is written to session state at most every 250 ms, without holding up the stream.
 - In the terminal and the desktop app the horse stops while the window is not focused or when reduced motion is on.
 
@@ -48,9 +48,9 @@ Edit the constants in `hooks/frames.ts`:
 
 | Constant | Meaning | Default |
 | --- | --- | --- |
-| `MIN_FPS` | Frames per second with no tokens streaming | 8 |
+| `MIN_FPS` | Frames per second with no tokens streaming | 10 |
 | `MAX_FPS` | Top speed | 30 |
-| `TOKENS_PER_FPS` | Tokens per second that add one frame per second | 4 |
+| `TOKENS_PER_FPS` | Tokens per second that add one frame per second | 3 |
 | `RATE_WINDOW_MS` | Length of the rate window, in ms | 1500 |
 
 ## Files
