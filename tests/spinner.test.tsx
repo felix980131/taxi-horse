@@ -55,6 +55,7 @@ test('데스크톱은 스피너 줄 안, 글자 앞에 줄 높이에 맞춘 도�
   expect(svg?.props.height).toBe(24)
   expect(String(svg?.props.source)).toContain('<animate')
   expect(String(svg?.props.source)).toContain('<circle') // 네모 픽셀이 아니라 동그란 도트
+  expect(svg?.props.isInteractive).toBeUndefined() // 작은 창(iframe)은 다시 그릴 때마다 깜빡인다
   expect(await spinner.find({ type: 'Client' })).toBeUndefined() // 점자 4줄은 한 줄 높이에서 잘린다
   expect((await spinner.find({ type: 'Text', text: /engine line/ }))?.text).toBe('engine line')
   await spinner.unmount()
@@ -91,9 +92,8 @@ test('점자 프레임을 픽셀로 풀면 점 수가 그대로다', () => {
 
 test('데스크톱 속도는 몇 단계로만 나눈다 (SVG 를 덜 다시 띄우게)', () => {
   expect(speedLevel(8)).toBe(8)
-  expect(speedLevel(10)).toBe(8)
-  expect(speedLevel(12)).toBe(14)
-  expect(speedLevel(19)).toBe(22)
+  expect(speedLevel(10)).toBe(11)
+  expect(speedLevel(16.5)).toBe(18)
   expect(speedLevel(29)).toBe(30)
-  expect(new Set([8, 9, 10, 11, 12, 13, 14, 15, 16].map(speedLevel)).size).toBe(2)
+  expect(new Set(Array.from({ length: 23 }, (_, i) => speedLevel(8 + i))).size).toBe(7)
 })

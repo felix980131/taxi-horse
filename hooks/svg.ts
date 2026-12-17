@@ -64,8 +64,8 @@ export const horseSvg = (fps: number, startFrame: number, color: string, radius 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PIXELS_WIDE} ${PIXELS_TALL}"><defs>${dot}</defs><g fill="url(#th-dot)">${frames.join('')}</g></svg>`
 }
 
-/** 데스크톱에서 쓰는 속도 단계 (fps). 단계가 적을수록 SVG 를 덜 다시 띄워 덜 깜빡인다. */
-export const SPEED_LEVELS = [8, 14, 22, 30] as const
+/** 데스크톱에서 쓰는 속도 단계 (fps). 속도가 바뀔 때만 SVG 소스가 바뀌므로 너무 잘게 나누지 않는다. */
+export const SPEED_LEVELS = [8, 11, 14, 18, 22, 26, 30] as const
 
 /** fps 를 가장 가까운 단계로. */
 export const speedLevel = (fps: number): number =>

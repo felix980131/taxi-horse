@@ -20,10 +20,9 @@ const DESKTOP_WIDTH = 48
 const DESKTOP_HEIGHT = 24
 const DESKTOP_DOT_RADIUS = 0.42
 const DESKTOP_COLOR = '#3fb950'
-const DESKTOP_TICK_MS = 500
-// 데스크톱은 SVG 소스가 바뀌면 그림을 통째로 다시 띄워 깜빡인다.
-// 그래서 속도는 몇 단계로만 나누고, 한 번 바꾸면 이만큼은 유지한다.
-const DESKTOP_HOLD_MS = 3000
+const DESKTOP_TICK_MS = 250
+// 속도 단계를 바꾼 뒤 이만큼은 유지한다: 단계가 오르내리며 그림이 자꾸 바뀌지 않게.
+const DESKTOP_HOLD_MS = 1000
 
 const tokens = atom({ plugin: 'taxi-horse', key: 'tokens' } as const, 0)
 
@@ -144,13 +143,14 @@ export const register: Register = (on) => {
       const { Box, Svg } = $.ui.resolve(e)
       return (
         <Box flexDirection="row" alignItems="center" gap="sm">
-          <Box flexShrink={0}>
+          {/* isInteractive 를 켜면 작은 창(iframe)으로 떠서, 스피너 글자가 바뀌어 줄이 다시 그려질 때마다
+              새로 로드되며 깜빡였다. 그림(image)으로 두면 같은 소스는 바로 다시 그려지고 SMIL 도 돈다. */}
+          <Box key="taxi-horse" flexShrink={0}>
             <Svg
               source={horseSvg(deskFps, deskStart, DESKTOP_COLOR, DESKTOP_DOT_RADIUS)}
               alt="달리는 말"
               width={DESKTOP_WIDTH}
               height={DESKTOP_HEIGHT}
-              isInteractive
             />
           </Box>
           {line}
