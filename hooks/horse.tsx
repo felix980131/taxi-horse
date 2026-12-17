@@ -1,15 +1,8 @@
 import type { ClientSurface } from 'claude-code'
-
-// Green galloping horse like a Korean taxi meter, drawn in braille dots (2x4 pixels per cell).
-// 16 cells x 4 rows, 15 frames of one gallop stride, traced from Eadweard Muybridge's
-// 1887 race horse photographs (public domain, Wikimedia Commons), rider removed.
-const FRAMES: readonly (readonly string[])[] = [["⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⣤⣶⣦⡀⠀", "⠀⠰⠶⠲⣾⣿⣿⣿⣿⣿⣿⡿⠋⠉⠛⠀", "⠀⠀⠀⠀⠸⣿⣏⠉⢛⡿⢟⠁⠀⠀⠀⠀", "⠀⠀⠀⠀⠀⠀⠙⠓⠚⠓⠈⠀⠀⠀⠀⠀"], ["⠀⠀⠀⠀⠀⣀⣀⠀⠀⠀⣠⣤⣶⣦⡀⠀", "⠀⠲⠖⠲⣾⣿⣿⣿⣿⣿⣿⡿⠋⠉⠛⠀", "⠀⠀⠀⠀⠀⢿⣿⡉⠛⡿⠿⣅⠀⠀⠀⠀", "⠀⠀⠀⠀⠀⠀⠈⠙⠓⠃⠒⠁⠀⠀⠀⠀"], ["⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣠⣤⣶⣦⡀⠀", "⠀⢲⠶⠶⣾⣿⣿⣿⣿⣿⣿⣿⠋⠉⠛⠀", "⠀⠀⠀⠀⠈⢹⣿⣉⡛⢿⠿⠧⡄⠀⠀⠀", "⠀⠀⠀⠀⠀⠀⠈⠛⠏⠙⠁⠘⠀⠀⠀⠀"], ["⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣠⣤⣤⣦⡀⠀", "⠀⠰⠶⠶⣶⣿⣿⣿⣿⣿⣿⣿⠋⠙⠳⠀", "⠀⠀⠀⠀⠈⠻⣿⡛⠛⢻⣿⠧⢄⠀⠀⠀", "⠀⠀⠀⠀⠀⠀⠫⡉⠉⠉⠉⠀⠘⠀⠀⠀"], ["⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⣠⣤⣤⡀⠀", "⠀⠰⠶⠶⣶⣿⣿⣿⣿⣿⣿⣿⠟⠛⠿⠀", "⠀⠀⠀⠀⠘⣿⢿⡛⠛⠻⠿⢿⣤⡀⠀⠀", "⠀⠀⠀⠀⠘⡇⠈⠙⠲⠀⠀⠁⠀⠙⠀⠀"], ["⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⣀⣤⣤⣄⠀", "⠀⠰⠶⠶⣶⣾⣿⣿⣿⣿⣿⣿⠟⠛⠻⠆", "⠀⠀⠀⢀⣿⠿⣿⠙⠛⠛⠻⠿⣦⡀⠀⠀", "⠀⠀⠀⢸⠁⠀⠙⢤⡀⠀⠀⠐⠁⠙⠢⠀"], ["⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⣀⣤⣤⣄⠀", "⠀⠰⠶⠶⣶⣾⣶⣶⣿⣻⣿⣿⠟⠛⢿⡆", "⠀⠀⠀⣸⡿⣿⠏⠛⠛⠛⠻⠿⣶⠀⠀⠀", "⠀⠀⡞⠁⠘⢏⠀⠀⠀⠀⠀⠀⠘⠢⡀⠀"], ["⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⣀⣤⣤⣄⠀", "⠀⠰⠶⢶⣶⣶⣶⣶⣾⣻⣿⣿⠟⠙⢿⡄", "⠀⠀⢀⣼⣿⠿⠉⠛⠛⠛⠛⢿⠲⠄⠀⠀", "⠀⠐⠋⢸⠁⠀⠀⠀⠀⠀⠀⠈⢂⠘⠀⠀"], ["⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⣠⣤⣤⣄⠀", "⠀⠰⠖⢲⣶⣶⣶⣶⣶⣻⣿⣿⡟⠛⢿⠄", "⠀⠀⣠⣼⠿⠛⠉⠛⠛⠛⢿⠻⠦⣄⠀⠀", "⠈⠉⡟⠀⠀⠀⠀⠀⠀⠀⢘⠀⠀⠀⠁⠀"], ["⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⣠⣤⣤⣄⠀", "⠀⠺⠖⢻⣾⣿⣶⣶⣶⣻⣿⣿⠟⠛⢿⡄", "⠀⣀⣤⡾⠟⠉⠉⠛⠛⣻⠟⠿⣄⠀⠀⠀", "⠉⠘⠁⠀⠀⠀⠀⠀⢀⡇⠀⠀⠀⠑⠦⠀"], ["⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⣠⣤⣤⣄⠀", "⠀⠺⠖⢿⣿⣿⣿⣿⣷⣻⣿⣿⠟⠛⠿⠄", "⠀⢀⣴⠾⠟⠋⠉⠙⢻⡿⠛⢿⡀⠀⠀⠀", "⠈⠉⠀⠀⠀⠀⠀⡠⠃⠀⠀⠀⠑⠄⠀⠀"], ["⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⣠⣤⣤⡄⠀", "⠀⠰⠶⠶⣾⣿⣿⣿⣿⣻⣿⣿⠟⠙⠻⠄", "⠀⢀⡴⡶⠿⠛⠉⠙⢛⡿⢿⡏⠀⠀⠀⠀", "⠀⠁⠐⠁⠀⠀⠤⠔⠋⠀⠈⣇⠀⠀⠀⠀"], ["⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⣤⣤⣤⡀⠀", "⠀⠰⠶⠶⣿⣿⣿⣿⣷⣻⣿⣿⠟⠙⠷⠀", "⠀⠀⡰⢲⠛⠛⠉⠙⢛⣿⠟⠁⠀⠀⠀⠀", "⠀⠈⠀⠀⠁⠀⠈⠒⠊⢸⠀⠀⠀⠀⠀⠀"], ["⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⣠⣤⣦⡀⠀", "⠀⢴⠴⠶⣾⣿⣿⣿⣿⣻⣿⣿⠏⠙⠛⠀", "⠀⠀⠀⡶⣿⠟⠉⠙⢛⡿⠟⠁⠀⠀⠀⠀", "⠀⠀⠐⠃⠘⠃⠀⠙⡞⠁⠀⠀⠀⠀⠀⠀"], ["⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⣠⣤⣦⡀⠀", "⠀⣤⡤⠶⣾⣿⣿⣿⣿⣻⣿⡿⠋⠙⠛⠀", "⠀⠀⠀⠰⣿⡟⠋⠙⢛⣿⠟⠁⠀⠀⠀⠀", "⠀⠀⠀⠀⠘⠈⢃⠜⠛⠚⠀⠀⠀⠀⠀⠀"]]
+import { FRAMES, RATE_WINDOW_MS, fpsForRate } from './frames'
 
 const TICK_MS = 50
-const WINDOW_TICKS = 30 // rate measured over the last 1.5s
-const MIN_FPS = 8 // slow trot while no tokens stream (tool runs, waiting)
-const MAX_FPS = 30
-const TOKENS_PER_FPS = 4 // each 4 tokens/s adds one frame per second
+const WINDOW_TICKS = RATE_WINDOW_MS / TICK_MS
 
 type Props = { tokens?: number }
 type State = { frame: number; phase: number; seen: number; history: readonly number[] }
@@ -19,7 +12,7 @@ let latestTokens = 0
 
 const fpsFor = (history: readonly number[]): number => {
   const perSecond = history.reduce((a, b) => a + b, 0) / ((history.length * TICK_MS) / 1000 || 1)
-  return Math.min(MAX_FPS, MIN_FPS + perSecond / TOKENS_PER_FPS)
+  return fpsForRate(perSecond)
 }
 
 const advance = (s: State): State => {

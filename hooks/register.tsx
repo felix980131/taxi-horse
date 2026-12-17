@@ -1,15 +1,61 @@
 import { atom, read, update } from 'claude-code'
-import type { Register } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
+import { FRAMES, RATE_WINDOW_MS, fpsForRate } from './frames'
 
 // Rough token estimate from streamed characters; good enough to drive speed.
 const CHARS_PER_TOKEN = 4
 // 누적 토큰을 상태에 쓰는 최소 간격(ms). 쓸 때마다 스피너가 다시 그려지므로 출력 속도와 상관없이 초당 몇 번으로 묶는다.
 // 말의 속도는 1.5초 평균이라 250ms 단위로 모아도 움직임은 거의 같다.
 const FLUSH_MS = 250
+// VS Code 에는 Client 가 없어 훅이 프레임을 직접 그리고, 이 간격으로 다시 그리게 한다 (invalidate 는 초당 10번까지).
+const VSCODE_TICK_MS = 100
 
 const tokens = atom({ plugin: 'taxi-horse', key: 'tokens' } as const, 0)
 
+// VS Code 용 말 상태. 그 화면에서만 쓰므로 세션 상태가 아니라 모듈 변수로 둔다 (다시 로드되면 처음부터).
+let streamed = 0 // 이 모듈이 센 누적 토큰
+let vsFrame = 0
+let vsPhase = 0
+let vsSeen = 0
+let vsHistory: number[] = []
+let vsTimer: { cancel: () => void } | undefined
+let turnRunning = false
+
+/** VS Code 말을 한 칸 진행하고, 프레임이 바뀌었으면 스피너를 다시 그리게 한다. */
+const vsTick = ($: EngineInterface) => {
+  const delta = Math.max(0, streamed - vsSeen)
+  vsSeen = streamed
+  vsHistory = [...vsHistory, delta].slice(-(RATE_WINDOW_MS / VSCODE_TICK_MS))
+  const perSecond = vsHistory.reduce((a, b) => a + b, 0) / ((vsHistory.length * VSCODE_TICK_MS) / 1000)
+  vsPhase += (fpsForRate(perSecond) * VSCODE_TICK_MS) / 1000
+  const steps = Math.floor(vsPhase)
+  vsPhase -= steps
+  if (steps > 0) {
+    vsFrame = (vsFrame + steps) % FRAMES.length
+    $.ui.invalidate('ui.render')
+  }
+}
+
+const stopVsTimer = () => {
+  vsTimer?.cancel()
+  vsTimer = undefined
+  vsHistory = []
+}
+
 export const register: Register = (on) => {
+  // 메인 루프의 턴만 본다 (서브에이전트 턴이 끝나도 메인 턴은 계속). turn.complete 는 중단·오류로 끝날 때도 온다.
+  on('turn.start', async ($, e, next) => {
+    if (!e.agentId) turnRunning = true
+    return next(e)
+  })
+  on('turn.complete', async ($, e, next) => {
+    if (!e.agentId) {
+      turnRunning = false
+      stopVsTimer()
+    }
+    return next(e)
+  })
+
   on('turn.step', async function* ($, e, next) {
     const stream = next(e)
     let pending = 0
@@ -19,6 +65,7 @@ export const register: Register = (on) => {
       const add = pending / CHARS_PER_TOKEN
       pending = 0
       last = Date.now()
+      streamed += add
       update($, tokens, (n) => n + add).catch(() => {})
     }
     for await (const chunk of stream) {
@@ -33,14 +80,34 @@ export const register: Register = (on) => {
 
   on('ui.render', { component: 'Spinner' }, async ($, e, next) => {
     const line = await next(e)
-    if (e.surface !== 'terminal') return line
-    const { Box, Client } = $.ui.resolve(e)
-    const total = await read($, tokens)
-    return (
-      <Box flexDirection="row">
-        <Client key="taxi-horse" module="./horse.tsx" props={{ tokens: total }} />
-        {line}
-      </Box>
-    )
+    if (e.surface === 'terminal' || e.surface === 'desktop') {
+      // 터미널·데스크톱: Client 가 화면 쪽에서 직접 움직인다. 데스크톱은 점자가 맞게 고정폭 칸으로.
+      const { Box, Client } = $.ui.resolve(e)
+      const total = await read($, tokens)
+      return (
+        <Box flexDirection="row" alignItems="center">
+          <Box mono>
+            <Client key="taxi-horse" module="./horse.tsx" props={{ tokens: total }} />
+          </Box>
+          {line}
+        </Box>
+      )
+    }
+    if (e.surface === 'vscode') {
+      // VS Code: Client 가 없어 지금 프레임을 글자로 그리고, 턴 동안만 타이머로 다시 그린다.
+      if (turnRunning && !vsTimer) vsTimer = $.clock.every(VSCODE_TICK_MS, () => vsTick($))
+      await read($, tokens) // 토큰 기록 때마다 다시 그려져 타이머가 멈춰 있었어도 다시 잡힌다
+      const { Box, Text } = $.ui.resolve(e)
+      const frame = FRAMES[vsFrame] ?? []
+      return (
+        <Box flexDirection="row" alignItems="center">
+          <Box mono marginRight={2}>
+            <Text color="green">{frame.join('\n')}</Text>
+          </Box>
+          {line}
+        </Box>
+      )
+    }
+    return line
   })
 }
