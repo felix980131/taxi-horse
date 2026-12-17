@@ -64,5 +64,12 @@ export const horseSvg = (fps: number, startFrame: number, color: string, radius 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${PIXELS_WIDE} ${PIXELS_TALL}"><defs>${dot}</defs><g fill="url(#th-dot)">${frames.join('')}</g></svg>`
 }
 
+/** 데스크톱에서 쓰는 속도 단계 (fps). 단계가 적을수록 SVG 를 덜 다시 띄워 덜 깜빡인다. */
+export const SPEED_LEVELS = [8, 14, 22, 30] as const
+
+/** fps 를 가장 가까운 단계로. */
+export const speedLevel = (fps: number): number =>
+  SPEED_LEVELS.reduce((best, l) => (Math.abs(l - fps) < Math.abs(best - fps) ? l : best), SPEED_LEVELS[0])
+
 /** 점 반지름 (픽셀 한 칸 = 1). 0.5 면 점끼리 닿는다. */
 export const DOT_RADIUS = 0.34

@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import type { TestBody } from 'claude-code/testing'
 import { FRAMES } from '../hooks/frames'
-import { framePixels, horseSvg } from '../hooks/svg'
+import { framePixels, horseSvg, speedLevel } from '../hooks/svg'
 
 const SPINNER = {
   plugin: 'taxi-horse',
@@ -87,4 +87,13 @@ test('점자 프레임을 픽셀로 풀면 점 수가 그대로다', () => {
     expect(pixels).toBe(dots)
   }
   expect(horseSvg(8, 0, '#3fb950').length).toBeLessThan(131072)
+})
+
+test('데스크톱 속도는 몇 단계로만 나눈다 (SVG 를 덜 다시 띄우게)', () => {
+  expect(speedLevel(8)).toBe(8)
+  expect(speedLevel(10)).toBe(8)
+  expect(speedLevel(12)).toBe(14)
+  expect(speedLevel(19)).toBe(22)
+  expect(speedLevel(29)).toBe(30)
+  expect(new Set([8, 9, 10, 11, 12, 13, 14, 15, 16].map(speedLevel)).size).toBe(2)
 })

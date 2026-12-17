@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 import { FRAMES, RATE_WINDOW_MS, fpsForRate } from './frames'
-import { horseSvg } from './svg'
+import { horseSvg, speedLevel } from './svg'
 
 // Rough token estimate from streamed characters; good enough to drive speed.
 const CHARS_PER_TOKEN = 4
@@ -21,6 +21,9 @@ const DESKTOP_HEIGHT = 24
 const DESKTOP_DOT_RADIUS = 0.42
 const DESKTOP_COLOR = '#3fb950'
 const DESKTOP_TICK_MS = 500
+// 데스크톱은 SVG 소스가 바뀌면 그림을 통째로 다시 띄워 깜빡인다.
+// 그래서 속도는 몇 단계로만 나누고, 한 번 바꾸면 이만큼은 유지한다.
+const DESKTOP_HOLD_MS = 3000
 
 const tokens = atom({ plugin: 'taxi-horse', key: 'tokens' } as const, 0)
 
@@ -40,13 +43,17 @@ let deskAt = 0
 let deskStart = 0
 let deskTimer: { cancel: () => void } | undefined
 
-/** 최근 구간 토큰 속도로 fps 를 정한다. 2 단위로 묶어 너무 자주 다시 그리지 않게. */
+/** 최근 구간 토큰 속도로 fps 단계를 정한다 (speedLevel 의 몇 단계 중 하나). */
 const desktopFps = (): number => {
   const now = Date.now()
   deskSamples = deskSamples.filter((s) => now - s.t <= RATE_WINDOW_MS)
   const perSecond = deskSamples.reduce((a, s) => a + s.add, 0) / (RATE_WINDOW_MS / 1000)
-  return Math.round(fpsForRate(perSecond) / 2) * 2
+  return speedLevel(fpsForRate(perSecond))
 }
+
+/** 지금 그린 속도를 바꿔도 되는지: 처음이거나, 단계가 달라졌고 유지 시간이 지났을 때. */
+const desktopShouldChange = (fps: number): boolean =>
+  deskFps === 0 || (fps !== deskFps && Date.now() - deskAt >= DESKTOP_HOLD_MS)
 
 const stopDesktop = () => {
   deskTimer?.cancel()
@@ -119,15 +126,15 @@ export const register: Register = (on) => {
     if (e.surface === 'desktop') {
       // 데스크톱: 스피너 줄이 한 줄 높이라 점자 4줄은 잘리고, 글꼴은 점자를 흩어지게 그린다.
       // 그래서 점자 점을 동그란 도트로 바꾼 작은 SVG 말을 줄 높이에 맞춰 스피너 글자 앞에 둔다.
-      await read($, tokens) // 토큰 기록 때마다 다시 그려져 속도를 다시 본다
+      // 토큰 기록(250ms 마다)에 따라 다시 그리지 않는다: 다시 그릴 때마다 깜빡일 수 있어서.
+      // 대신 타이머가 속도 단계가 바뀌고 유지 시간이 지났을 때만 다시 그리게 한다.
       if (turnRunning && !deskTimer) {
-        // 토큰이 멈춰도(도구 실행 중) 속도가 내려가게 가끔 다시 본다. 바뀌었을 때만 다시 그린다.
         deskTimer = $.clock.every(DESKTOP_TICK_MS, () => {
-          if (desktopFps() !== deskFps) $.ui.invalidate('ui.render')
+          if (desktopShouldChange(desktopFps())) $.ui.invalidate('ui.render')
         })
       }
       const fps = desktopFps()
-      if (fps !== deskFps) {
+      if (desktopShouldChange(fps)) {
         // 속도가 바뀌면 SVG 를 새로 그리되, 지금까지 달린 위치에서 이어 달리게 한다.
         const now = Date.now()
         deskStart = deskFps ? (deskStart + ((now - deskAt) / 1000) * deskFps) % FRAMES.length : 0

@@ -1,6 +1,6 @@
 {
   "name": "taxi-horse",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "description": "Gallops a horse beside the working spinner, faster as more tokens stream",
   "author": { "name": "felix980131" },
   "license": "MIT",
